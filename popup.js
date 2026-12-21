@@ -1,179 +1,171 @@
-document.addEventListener("DOMContentLoaded", () => {
-  const speedOptions = document.querySelectorAll(".speed-option");
+const STRETCH = 1.45; // width of the squashed thumb, relative to its resting width
+const PRESS_MS = 160;
+const SLIDE_MS = 420; // for a move of SLIDE_STEPS options
+const SLIDE_STEPS = 3;
 
-  // Function to highlight the selected speed option
-  function highlightCurrentSpeed(currentSpeed) {
-    speedOptions.forEach((option) => {
-      const speed = option.getAttribute("data-speed");
-      option.classList.toggle("selected", parseFloat(speed) === currentSpeed);
-    });
-  }
+const toggle = document.querySelector(".speed-toggle");
+const thumb = document.querySelector(".thumb");
+const options = [...toggle.querySelectorAll(".speed-option")];
+const inputs = options.map((option) => option.querySelector("input"));
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-  // Get the current video playback speed from the active tab
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    chrome.scripting.executeScript(
-      {
-        target: { tabId: tabs[0].id },
-        func: getCurrentVideoSpeed,
-      },
-      (results) => {
-        if (results && results[0] && results[0].result != null) {
-          const currentSpeed = results[0].result;
-          highlightCurrentSpeed(currentSpeed);
-        } else {
-          console.log("No video playback speed retrieved or no video found.");
-        }
-      },
-    );
-  });
+let selectedIndex = -1;
+let animation = null;
 
-  // Enable Netflix ad popup speed handling in the active tab
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    chrome.scripting.executeScript({
-      target: { tabId: tabs[0].id },
-      func: enableNetflixAdPopupSpeedControl,
-    });
-  });
-
-  // Event listener for speed option clicks
-  speedOptions.forEach((option) => {
-    option.addEventListener("click", () => {
-      const speed = parseFloat(option.getAttribute("data-speed"));
-
-      // Set the video speed in the active tab
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        chrome.scripting.executeScript({
-          target: { tabId: tabs[0].id },
-          func: setVideoSpeed,
-          args: [speed],
-        });
-      });
-
-      // Update the UI to highlight the selected speed
-      highlightCurrentSpeed(speed);
-    });
-  });
+// Dark copies of the labels, revealed only where the thumb is
+options.forEach((option) => {
+  const copy = document.createElement("div");
+  copy.className = "speed-option";
+  copy.textContent = option.textContent.trim();
+  thumb.append(copy);
 });
 
-// Function injected into the page to get the current video speed
-function getCurrentVideoSpeed() {
-  const videos = document.querySelectorAll("video");
+const thumbRadius = getComputedStyle(thumb).borderTopLeftRadius;
 
-  if (videos.length > 0) {
-    return videos[0].playbackRate;
-  }
+function clip(left, width) {
+  const top = options[0].offsetTop;
+  const right = toggle.clientWidth - left - width;
 
-  return null;
+  return `inset(${top}px ${right}px ${top}px ${left}px round ${thumbRadius})`;
 }
 
-// Function injected into the page to set the video speed
-function setVideoSpeed(speed) {
-  const videos = document.querySelectorAll("video");
+function restingClip(index) {
+  const { offsetLeft, offsetWidth } = options[index];
 
-  videos.forEach((video) => {
-    video.playbackRate = speed;
+  return clip(offsetLeft, offsetWidth);
+}
+
+// Squashed thumb that keeps one edge in place and grows towards the other side
+function stretchedClip(index, growRight) {
+  const { offsetLeft, offsetWidth } = options[index];
+  const width = offsetWidth * STRETCH;
+
+  return clip(growRight ? offsetLeft : offsetLeft + offsetWidth - width, width);
+}
+
+// Animates from wherever the thumb is right now, even in the middle of a move
+function animateThumb(keyframes, duration) {
+  if (animation) {
+    animation.commitStyles();
+    animation.cancel();
+  }
+
+  animation = thumb.animate(keyframes, {
+    duration: reducedMotion.matches ? 0 : duration,
+    fill: "forwards",
   });
 }
 
-// Function injected into the page to handle Netflix ad popup speed
-function enableNetflixAdPopupSpeedControl() {
-  const AD_SPEED = 16;
-  const NORMAL_SPEED = 1;
-  const RESET_DELAY_DIVIDER = 16;
+function pressTowards(index) {
+  if (selectedIndex < 0) return;
 
-  if (window.__netflixAdPopupSpeedControlEnabled) {
+  const growRight =
+    index === selectedIndex
+      ? selectedIndex < options.length / 2
+      : index > selectedIndex;
+
+  animateThumb(
+    [{ clipPath: stretchedClip(selectedIndex, growRight), easing: "ease-out" }],
+    PRESS_MS,
+  );
+}
+
+function settleThumb() {
+  if (selectedIndex < 0) return;
+
+  animateThumb([{ clipPath: restingClip(selectedIndex) }], PRESS_MS);
+}
+
+// Longer moves take longer, but by less than the distance grows, so short ones
+// feel snappy and long ones neither rush nor drag
+function slideDuration(steps) {
+  return SLIDE_MS * Math.sqrt(steps / SLIDE_STEPS);
+}
+
+function selectOption(index) {
+  const previousIndex = selectedIndex;
+
+  if (index === previousIndex) return;
+
+  selectedIndex = index;
+  inputs.forEach((input, i) => (input.checked = i === index));
+  thumb.classList.toggle("visible", index >= 0);
+
+  if (index < 0) return;
+
+  if (previousIndex < 0) {
+    thumb.style.clipPath = restingClip(index);
     return;
   }
 
-  window.__netflixAdPopupSpeedControlEnabled = true;
-  window.__netflixAdPopupResetTimeoutId = null;
-  window.__netflixAdPopupLastDetectedSeconds = null;
+  // Slide while squashed, reach the far edge, then shrink back to rest
+  animateThumb(
+    [
+      { easing: "cubic-bezier(0.3, 0, 0.2, 1)", offset: 0 },
+      {
+        clipPath: stretchedClip(index, index < previousIndex),
+        easing: "cubic-bezier(0.3, 0, 0.2, 1)",
+        offset: 0.6,
+      },
+      { clipPath: restingClip(index), offset: 1 },
+    ],
+    slideDuration(Math.abs(index - previousIndex)),
+  );
+}
 
-  function parseAdSeconds(timeText) {
-    const cleanText = String(timeText || "").trim();
-
-    if (!cleanText) {
-      return null;
-    }
-
-    if (cleanText.includes(":")) {
-      const parts = cleanText.split(":").map((part) => Number(part));
-
-      if (parts.some((part) => Number.isNaN(part))) {
-        return null;
-      }
-
-      if (parts.length === 2) {
-        return parts[0] * 60 + parts[1];
-      }
-
-      if (parts.length === 3) {
-        return parts[0] * 3600 + parts[1] * 60 + parts[2];
-      }
-
-      return null;
-    }
-
-    const seconds = Number(cleanText.replace(/[^\d.]/g, ""));
-
-    return Number.isNaN(seconds) ? null : seconds;
-  }
-
-  function setAllVideosSpeed(speed) {
-    document.querySelectorAll("video").forEach((video) => {
-      video.playbackRate = speed;
+// Runs a function in the active tab; null when the page doesn't allow it
+async function runInActiveTab(func, args = []) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func,
+      args,
     });
+
+    return injection.result;
+  } catch (error) {
+    console.log("Can't control videos on this page:", error.message);
+    return null;
   }
+}
 
-  function clearScheduledReset() {
-    if (window.__netflixAdPopupResetTimeoutId !== null) {
-      clearTimeout(window.__netflixAdPopupResetTimeoutId);
-      window.__netflixAdPopupResetTimeoutId = null;
-    }
-  }
+options.forEach((option, index) => {
+  option.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) pressTowards(index);
+  });
 
-  function scheduleSpeedReset(seconds) {
-    clearScheduledReset();
+  inputs[index].addEventListener("change", () => {
+    selectOption(index);
+    runInActiveTab(setVideoSpeed, [Number(inputs[index].value)]);
+  });
+});
 
-    const resetDelayMs = (seconds / RESET_DELAY_DIVIDER) * 1000;
+// Fires before "change", which then takes over if a new speed was picked
+window.addEventListener("pointerup", settleThumb);
+window.addEventListener("pointercancel", settleThumb);
 
-    window.__netflixAdPopupResetTimeoutId = setTimeout(() => {
-      setAllVideosSpeed(NORMAL_SPEED);
-      window.__netflixAdPopupResetTimeoutId = null;
-      window.__netflixAdPopupLastDetectedSeconds = null;
-    }, resetDelayMs);
-  }
+runInActiveTab(getCurrentVideoSpeed).then((speed) => {
+  // Don't override a speed picked while this was loading
+  if (speed === null || selectedIndex >= 0) return;
 
-  function handleNetflixAdPopup() {
-    const adTimeElement = document.querySelector('[data-uia="ads-info-time"]');
+  selectOption(inputs.findIndex((input) => Number(input.value) === speed));
+});
 
-    if (!adTimeElement) {
-      return;
-    }
+// Injected into the page to get the current video speed
+function getCurrentVideoSpeed() {
+  const speedAfterAd = window.__getSpeedAfterAd?.() ?? null;
 
-    const seconds = parseAdSeconds(adTimeElement.textContent);
+  if (speedAfterAd !== null) return speedAfterAd;
 
-    if (seconds === null || seconds <= 0) {
-      return;
-    }
+  return document.querySelector("video")?.playbackRate ?? null;
+}
 
-    if (window.__netflixAdPopupLastDetectedSeconds === seconds) {
-      return;
-    }
+// Injected into the page to set the video speed
+function setVideoSpeed(speed) {
+  if (window.__setSpeedAfterAd?.(speed)) return;
 
-    window.__netflixAdPopupLastDetectedSeconds = seconds;
-
-    setAllVideosSpeed(AD_SPEED);
-    scheduleSpeedReset(seconds);
-  }
-
-  handleNetflixAdPopup();
-
-  const observer = new MutationObserver(handleNetflixAdPopup);
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    characterData: true,
+  document.querySelectorAll("video").forEach((video) => {
+    video.playbackRate = speed;
   });
 }

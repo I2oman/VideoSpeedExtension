@@ -1,43 +1,122 @@
+/*
+  Corner radius of a shape nested in a rounded one. Lengths are
+  plain numbers (px) so that calc() can divide them:
+    --outer     radius of the surrounding shape, measured outside its border
+    --distance  gap between the two outer edges, border + padding
+    --own       radius the shape would have by itself
+
+  distance 0 .. 1/2 outer      concentric: outer - distance
+           1/2 .. 5/4 outer    half of the outer radius, never less
+           5/4 .. 2 outer      grows from half of the outer radius to own
+           2 outer and up      own radius
+*/
+.thumb {
+  --radius: max(
+    var(--outer) - var(--distance),
+    clamp(
+      var(--outer) / 2,
+      var(--outer) / 2 + (var(--own) - var(--outer) / 2) *
+        (var(--distance) - var(--outer) * 1.25) / (var(--outer) * 0.75),
+      var(--own)
+    )
+  );
+}
+
+:root {
+  --track-height: 36;
+  --track-border: 1;
+  --track-padding: 3;
+  --track-radius: calc(var(--track-height) / 2);
+
+  --thumb-inset: calc(var(--track-border) + var(--track-padding));
+  --thumb-height: calc(var(--track-height) - 2 * var(--thumb-inset));
+}
+
 html,
 body {
-  box-sizing: border-box;
-  padding: 0;
   margin: 0;
-  height: fit-content;
   width: fit-content;
-  font-family: Arial, sans-serif;
-  text-align: center;
-  background-color: rgb(40, 0, 0);
+  height: fit-content;
+  /* No border-radius: Chrome's popup window is square with an opaque white
+     backing, so rounding the page only exposes white corners */
+  background-color: rgb(0, 0, 0);
 }
 
 body {
-  background-color: rgb(0, 0, 0);
-  padding: 0.55rem;
+  padding: 16px;
   color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
 }
 
 .h1 {
   font-size: 2rem;
   font-weight: 750;
+  line-height: 1;
 }
 
-.speed-options {
+.speed-toggle {
+  position: relative;
   display: flex;
-  justify-content: space-around;
-  margin-top: 0.5rem;
-  border-radius: 5px;
-  /* background-color: rgba(0, 0, 0, 0.25); */
+  box-sizing: border-box;
+  height: calc(var(--track-height) * 1px);
+  margin-top: 16px;
+  padding: calc(var(--track-padding) * 1px);
+  border: calc(var(--track-border) * 1px) solid rgba(255, 255, 255, 0.12);
+  /* The popup around it is square, so the track keeps its own radius */
+  border-radius: calc(var(--track-radius) * 1px);
   background-color: rgba(255, 255, 255, 0.25);
+  background-clip: padding-box;
 }
 
 .speed-option {
-  padding: 5px 10px;
+  width: 40px;
+  font-size: 14px;
+  line-height: calc(var(--thumb-height) * 1px);
   cursor: pointer;
   user-select: none;
 }
 
-.selected {
-  /* background-color: rgba(0, 0, 0, 0.5); */
-  background-color: rgba(255, 255, 255, 0.5);
-  border-radius: 5px;
+.speed-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.speed-toggle:has(:focus-visible) {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+/* The shadow sits on a wrapper because clip-path would cut it off the thumb */
+.thumb-shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+/*
+  Covers the whole track with the same labels in dark on white. popup.js clips
+  it to the thumb, so a label is dark exactly where the thumb overlaps it.
+*/
+.thumb {
+  --outer: var(--track-radius);
+  --distance: var(--thumb-inset);
+  --own: calc(var(--thumb-height) / 2);
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: calc(var(--track-padding) * 1px);
+  background-color: white;
+  color: black;
+  /* Only here so popup.js can read the resolved radius */
+  border-radius: calc(var(--radius) * 1px);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.thumb.visible {
+  opacity: 1;
 }

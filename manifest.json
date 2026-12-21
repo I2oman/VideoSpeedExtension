@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Video Speed Controller",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Adjust playback speed for videos on the current page.",
   "action": {
     "default_popup": "popup.html",
@@ -16,5 +16,12 @@
     "48": "assets/icon-48.png",
     "128": "assets/icon-128.png"
   },
+  "content_scripts": [
+    {
+      "matches": ["*://*.netflix.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
   "permissions": ["scripting", "activeTab"]
 }

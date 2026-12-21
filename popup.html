@@ -1,22 +1,45 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
+    <meta charset="utf-8" />
     <title>Video Speed</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <div class="h1">Video Speed</div>
-    <div class="speed-options">
-      <div class="speed-option" data-speed="0.25">.25</div>
-      <div class="speed-option" data-speed="0.5">.5</div>
-      <div class="speed-option" data-speed="1">1</div>
-      <div class="speed-option" data-speed="1.5">1.5</div>
-      <div class="speed-option" data-speed="2">2</div>
-      <div class="speed-option" data-speed="2.5">2.5</div>
-      <div class="speed-option" data-speed="3">3</div>
-      <div class="speed-option" data-speed="4">4</div>
-      <div class="speed-option" data-speed="5">5</div>
-      <div class="speed-option" data-speed="16">16</div>
+    <div class="speed-toggle" role="radiogroup" aria-label="Video speed">
+      <label class="speed-option">
+        <input type="radio" name="speed" value="0.25" />.25
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="0.5" />.5
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="1" />1
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="1.5" />1.5
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="2" />2
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="2.5" />2.5
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="3" />3
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="4" />4
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="5" />5
+      </label>
+      <label class="speed-option">
+        <input type="radio" name="speed" value="16" />16
+      </label>
+      <!-- Bright layer with dark labels (filled by popup.js), clipped to the thumb -->
+      <div class="thumb-shadow" aria-hidden="true"><div class="thumb"></div></div>
     </div>
     <script src="popup.js"></script>
   </body>

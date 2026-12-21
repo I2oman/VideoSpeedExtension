@@ -4,7 +4,7 @@ Simple Chrome extension for changing video playback speed on the current page.
 
 The extension adds a popup with speed buttons from `0.25x` to `16x`.
 
-It also detects the Netflix ad countdown popup, speeds the video up to `16x`, and then automatically returns playback speed back to `1x`.
+It also detects the Netflix ad countdown popup, mutes the video, speeds it up to `16x`, and then automatically restores the previous speed and sound. This works from page load, without opening the popup.
 
 ## Features
 
@@ -13,8 +13,8 @@ It also detects the Netflix ad countdown popup, speeds the video up to `16x`, an
 - Highlights the currently selected speed
 - Works with standard HTML `<video>` elements
 - Detects Netflix ad countdown popup
-- Speeds Netflix ads up to `16x`
-- Automatically returns speed back to `1x`
+- Mutes Netflix ads and speeds them up to `16x`
+- Automatically restores the previous speed and sound
 
 ## Available Speeds
 
@@ -56,6 +56,7 @@ manifest.json
 popup.html
 popup.css
 popup.js
+content.js
 assets/
 ```
 
