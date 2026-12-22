@@ -113,12 +113,17 @@ function selectOption(index) {
   );
 }
 
+async function getActiveTabId() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+  return tab.id;
+}
+
 // Runs a function in the active tab; null when the page doesn't allow it
 async function runInActiveTab(func, args = []) {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const [injection] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target: { tabId: await getActiveTabId() },
       func,
       args,
     });
@@ -151,6 +156,105 @@ runInActiveTab(getCurrentVideoSpeed).then((speed) => {
 
   selectOption(inputs.findIndex((input) => Number(input.value) === speed));
 });
+
+// Automatic skipping: player.js reads these settings
+const skipToggle = document.querySelector(".skip-toggle");
+const skipPanel = document.querySelector(".skip-panel");
+const skipInputs = [...skipPanel.querySelectorAll("input")];
+
+skipToggle.addEventListener("click", () => {
+  const open = skipPanel.inert;
+
+  skipPanel.inert = !open;
+  skipToggle.setAttribute("aria-expanded", open);
+});
+
+chrome.storage.sync.get("autoSkip").then(({ autoSkip = {} }) => {
+  skipInputs.forEach((input) => (input.checked = autoSkip[input.name] === true));
+  showEpisode();
+});
+
+skipPanel.addEventListener("change", () => {
+  chrome.storage.sync.set({
+    autoSkip: Object.fromEntries(
+      skipInputs.map((input) => [input.name, input.checked]),
+    ),
+  });
+  showEpisode();
+});
+
+// Episode on uakino.best or rezka.ag and what can be skipped in it
+const episodeCard = document.querySelector(".episode-card");
+const episodeTitle = document.querySelector(".episode-title");
+const episodeNumber = document.querySelector(".episode-number");
+const episodeSegments = document.querySelector(".episode-segments");
+
+function formatTime(seconds) {
+  const whole = Math.floor(seconds);
+  const parts = [Math.floor(whole / 60) % 60, whole % 60];
+  const hours = Math.floor(whole / 3600);
+
+  if (hours > 0) parts.unshift(hours);
+
+  return parts
+    .map((part, i) => (i === 0 ? part : String(part).padStart(2, "0")))
+    .join(":");
+}
+
+// "Recap 0:00–0:59 · Intro 5:26–5:56", with the automatically skipped ones highlighted
+function describeSegments(segments) {
+  return segments.flatMap(({ type, start, end }, i) => {
+    const text = document.createElement("span");
+
+    text.className = "segment";
+    text.textContent = `${type[0].toUpperCase()}${type.slice(1)} ${formatTime(start)}–${formatTime(end)}`;
+    text.classList.toggle(
+      "auto",
+      skipInputs.some((input) => input.name === type && input.checked),
+    );
+
+    return i === 0 ? [text] : [" · ", text];
+  });
+}
+
+function describePlayer(status) {
+  if (!status?.started) return ["Start the video to see skip times"];
+  if (status.loading) return ["Loading skip times…"];
+  if (status.segments.length === 0) return ["No skip times for this episode"];
+
+  return describeSegments(status.segments);
+}
+
+async function showEpisode() {
+  let episode;
+  let status;
+
+  try {
+    const tabId = await getActiveTabId();
+
+    episode = await chrome.tabs.sendMessage(
+      tabId,
+      { type: "getEpisode" },
+      { frameId: 0 },
+    );
+    // Reaches every frame, but only the player answers
+    status = await chrome.tabs.sendMessage(tabId, { type: "getPlayerStatus" });
+  } catch {
+    episodeCard.hidden = true; // nobody listens: not a supported site
+    return;
+  }
+
+  episodeTitle.textContent = episode?.title ?? "No episode on this page";
+  episodeNumber.textContent = episode
+    ? `, season ${episode.season}, episode ${episode.episode}`
+    : "";
+  episodeSegments.replaceChildren(
+    ...(episode ? describePlayer(status) : ["Skip settings"]),
+  );
+  episodeCard.hidden = false;
+}
+
+setInterval(showEpisode, 1000);
 
 // Injected into the page to get the current video speed
 function getCurrentVideoSpeed() {

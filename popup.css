@@ -120,3 +120,209 @@ body {
 .thumb.visible {
   opacity: 1;
 }
+
+/*
+  Episode on uakino.best: opens a grid of switches. Every shape is concentric
+  with the one around it: card 30, row 30 - 8 = 22, switch 22 - 9 = 13,
+  thumb 13 - (1 border + 3 padding) = 9
+*/
+.episode-card {
+  /* A long title gets cut off instead of widening the popup */
+  contain: inline-size;
+  margin-top: 16px;
+  border-radius: 30px;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.skip-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 22px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 30px;
+  background: none;
+  color: white;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skip-toggle:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.episode-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.episode-name {
+  display: flex;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.episode-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.episode-number {
+  flex: none;
+}
+
+.episode-segments {
+  display: block;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Wraps between segments, never inside one */
+.episode-segments .segment {
+  white-space: nowrap;
+}
+
+/* Skipped automatically */
+.episode-segments .auto {
+  color: white;
+}
+
+.skip-toggle svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.25s;
+}
+
+.skip-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.skip-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.skip-panel:not([inert]) {
+  grid-template-rows: 1fr;
+}
+
+.skip-content {
+  overflow: hidden;
+}
+
+.h2 {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.skip-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 8px 8px;
+}
+
+.skip-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 9px 0 18px;
+  border-radius: 22px;
+  background-color: rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.skip-option.wide {
+  grid-column: 1 / -1;
+}
+
+.skip-option input {
+  --edge: 3px;
+  --rest: 25px; /* 46 inside the border - 18 thumb - 3 padding */
+  --squash: 8px; /* how much the thumb stretches while pressed */
+
+  appearance: none;
+  position: relative;
+  box-sizing: border-box;
+  width: 48px;
+  height: 26px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 13px;
+  background-color: rgba(255, 255, 255, 0.25);
+  background-clip: padding-box;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.skip-option input:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.skip-option input:checked {
+  background-color: white;
+}
+
+/*
+  The two edges move separately. The leading one is quicker, so the thumb stays
+  stretched on its way and only shrinks back at the end.
+*/
+.skip-option input::before {
+  content: "";
+  position: absolute;
+  inset: 3px var(--rest) 3px var(--edge);
+  border-radius: 9px;
+  background-color: white;
+  transition:
+    left 0.16s ease-out,
+    right 0.32s cubic-bezier(0.3, 0, 0.2, 1),
+    background-color 0.25s;
+}
+
+.skip-option input:checked::before {
+  right: var(--edge);
+  left: var(--rest);
+  background-color: black;
+  transition:
+    left 0.32s cubic-bezier(0.3, 0, 0.2, 1),
+    right 0.16s ease-out,
+    background-color 0.25s;
+}
+
+.skip-option:active input::before {
+  right: calc(var(--rest) - var(--squash));
+}
+
+.skip-option:active input:checked::before {
+  right: var(--edge);
+  left: calc(var(--rest) - var(--squash));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skip-toggle svg,
+  .skip-panel,
+  .skip-option input,
+  .skip-option input::before,
+  .skip-option input:checked::before {
+    transition: none;
+  }
+}

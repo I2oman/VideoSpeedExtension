@@ -15,6 +15,17 @@ It also detects the Netflix ad countdown popup, mutes the video, speeds it up to
 - Detects Netflix ad countdown popup
 - Mutes Netflix ads and speeds them up to `16x`
 - Automatically restores the previous speed and sound
+- Skips recaps, intros, credits and previews on uakino.best and rezka.ag, with a button or automatically
+
+## Skipping on uakino.best and rezka.ag
+
+When a recap, intro, credits or preview begins, a skip button shows up in the player for a few seconds. If it lasts until the end of the video, the button opens the next episode instead.
+
+The last episode pauses where its credits or preview begin and leaves fullscreen. Without timestamps it does so at the end of the video.
+
+On these sites the popup shows the current episode and its skip times. Click it to choose what to skip automatically and whether to autoplay the next episode.
+
+Timestamps come from [TheIntroDB](https://theintrodb.org). It has no search by title, so the show is looked up on [TVmaze](https://www.tvmaze.com) first. Only the series name, season, episode and video length are sent. Episodes that nobody has submitted to TheIntroDB have no button.
 
 ## Available Speeds
 
@@ -56,7 +67,12 @@ manifest.json
 popup.html
 popup.css
 popup.js
+background.js
 content.js
+uakino.js
+rezka.js
+player.js
+player-page.js
 assets/
 ```
 

@@ -41,6 +41,53 @@
       <!-- Bright layer with dark labels (filled by popup.js), clipped to the thumb -->
       <div class="thumb-shadow" aria-hidden="true"><div class="thumb"></div></div>
     </div>
+    <!-- Only shown on uakino.best and rezka.ag -->
+    <section class="episode-card" hidden>
+      <button
+        class="skip-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="skip-panel"
+      >
+        <span class="episode-info">
+          <span class="episode-name">
+            <span class="episode-title"></span
+            ><span class="episode-number"></span>
+          </span>
+          <span class="episode-segments"></span>
+        </span>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path d="M3 6l5 5 5-5" />
+        </svg>
+      </button>
+      <div class="skip-panel" id="skip-panel" inert>
+        <div class="skip-content">
+          <div class="h2">Skip automatically</div>
+          <div class="skip-options">
+            <label class="skip-option">
+              Intro
+              <input type="checkbox" role="switch" name="intro" />
+            </label>
+            <label class="skip-option">
+              Recap
+              <input type="checkbox" role="switch" name="recap" />
+            </label>
+            <label class="skip-option">
+              Credits
+              <input type="checkbox" role="switch" name="credits" />
+            </label>
+            <label class="skip-option">
+              Preview
+              <input type="checkbox" role="switch" name="preview" />
+            </label>
+            <label class="skip-option wide">
+              Autoplay next episode
+              <input type="checkbox" role="switch" name="nextEpisode" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
     <script src="popup.js"></script>
   </body>
 </html>
