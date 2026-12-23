@@ -19,7 +19,7 @@ It also detects the Netflix ad countdown popup, mutes the video, speeds it up to
 
 ## Skipping on uakino.best and rezka.ag
 
-When a recap, intro, credits or preview begins, a skip button shows up in the player for a few seconds. If it lasts until the end of the video, the button opens the next episode instead.
+When a recap, intro, credits or preview begins, a skip button shows up in the player for up to 14 seconds, but never longer than the segment itself. It fills up like a progress bar, then waits a little before it disappears. If it lasts until the end of the video, the button opens the next episode instead.
 
 The last episode pauses where its credits or preview begin and leaves fullscreen. Without timestamps it does so at the end of the video.
 

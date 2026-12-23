@@ -12,8 +12,8 @@
   if (!isOnUakino && !isOnRezka) return;
 
   const MIN_EPISODE_SECONDS = 180; // anything shorter is an ad
-  const BUTTON_SECONDS = 8;
-  const MAX_BUTTON_SHARE = 0.8; // of what is left of the segment
+  const BUTTON_SECONDS = 14;
+  const FILL_SHARE = 2 / 3; // of that time, then the button waits, filled
   const END_MARGIN = 0.5; // a seek may land slightly before the segment's end
   const FINAL_MARGIN = 5; // seconds a final segment may stop before the end
   const STOP_MARGIN = 3; // seconds after which a segment was entered by seeking
@@ -27,7 +27,8 @@
   let stopSegment = null; // where the last episode stops, once
   let openingNext = false;
   let current = null;
-  let hideTimes = null; // video time range in which the button is visible
+  let countdown = null; // of the visible button, in real time
+  let progressFrame = 0;
   const autoSkipped = new Set();
 
   const button = createButton(() => {
@@ -63,19 +64,35 @@
         }
         :host(:not(:popover-open)) { display: none; }
         button {
+          position: relative;
           height: 40px;
-          padding: 0 20px;
+          padding: 0;
           border: 0;
           border-radius: 20px;
-          background: white;
-          color: black;
+          overflow: hidden;
+          background: rgb(70, 70, 70);
+          color: white;
           font: 600 15px Arial, sans-serif;
           box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
           cursor: pointer;
           transition: transform 0.16s ease-out;
           animation: appear 0.2s ease-out;
         }
-        button:hover { background: rgb(225, 225, 225); }
+        span {
+          display: block;
+          padding: 0 20px;
+          line-height: 40px;
+          white-space: nowrap;
+        }
+        /* The same text in the opposite colors, uncovered from the left */
+        .fill {
+          position: absolute;
+          inset: 0;
+          background: white;
+          color: black;
+          clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0);
+        }
+        button:hover { filter: brightness(0.88); }
         button:active { transform: scale(1.06, 0.94); }
         button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
         @keyframes appear { from { opacity: 0; } }
@@ -83,7 +100,10 @@
           button { transition: none; animation: none; }
         }
       </style>
-      <button type="button"></button>
+      <button type="button">
+        <span></span>
+        <span class="fill" aria-hidden="true"></span>
+      </button>
     `;
 
     const element = root.querySelector("button");
@@ -120,8 +140,11 @@
 
     return {
       show(text) {
-        element.textContent = text;
+        for (const label of element.children) label.textContent = text;
         open();
+      },
+      setProgress(share) {
+        element.style.setProperty("--progress", `${share * 100}%`);
       },
       hide() {
         if (isOpen()) host.hidePopover();
@@ -133,21 +156,46 @@
   }
 
   function hideButton() {
-    hideTimes = null;
+    countdown = null;
     button.hide();
   }
 
   function showButton(segment) {
-    const now = video.currentTime;
-    const seconds = Math.min(
-      BUTTON_SECONDS * video.playbackRate,
-      (segment.end - now) * MAX_BUTTON_SHARE,
-    );
+    const secondsLeft =
+      (segment.end - END_MARGIN - video.currentTime) / video.playbackRate;
 
-    hideTimes = { from: now, to: now + seconds };
+    countdown = {
+      startedAt: performance.now(),
+      duration: Math.min(BUTTON_SECONDS, secondsLeft) * 1000,
+    };
+    button.setProgress(0);
     button.show(
       leadsToNext(segment) ? "Next episode" : `Skip ${segment.type}`,
     );
+    cancelAnimationFrame(progressFrame);
+    progressFrame = requestAnimationFrame(updateButton);
+  }
+
+  // Runs on while the video is paused or changes speed, but the button never
+  // outlasts its segment
+  function updateButton() {
+    if (!countdown) return;
+
+    const share =
+      (performance.now() - countdown.startedAt) / countdown.duration;
+    const now = video.currentTime;
+
+    if (
+      share >= 1 ||
+      now < current.start ||
+      now >= current.end - END_MARGIN
+    ) {
+      hideButton();
+      return;
+    }
+
+    button.setProgress(Math.min(share / FILL_SHARE, 1));
+    progressFrame = requestAnimationFrame(updateButton);
   }
 
   function skip(segment) {
@@ -195,12 +243,7 @@
         ({ start, end }) => now >= start && now < end - END_MARGIN,
       ) ?? null;
 
-    if (segment === current) {
-      if (hideTimes && (now < hideTimes.from || now >= hideTimes.to)) {
-        hideButton();
-      }
-      return;
-    }
+    if (segment === current) return;
 
     hideButton();
 
@@ -349,6 +392,7 @@
 
     autoSkip = changes.autoSkip.newValue ?? {};
     current = null; // applies to the segment that is playing, too
+    hideButton();
     if (video) update();
   });
 })();
